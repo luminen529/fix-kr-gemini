@@ -38,6 +38,11 @@
   const EDITOR_SELECTOR = SITE.editor;
   const SEND_BUTTON_SELECTORS = SITE.sendButtons;
   const INSTANCE_EVENT = "fix-kr-gemini:ime-fix";
+  // After we click send, a plain Enter that reaches the site this soon is the
+  // same key press (or its keyup), not a new message. Letting it through can
+  // send the prompt a second time while the editor is not cleared yet, which
+  // starts two responses at once.
+  const AFTER_SEND_MS = 1000;
   // Hangul Jamo, Compatibility Jamo, Jamo Extended-A/B and Syllables.
   const HANGUL = /[ᄀ-ᇿ㄰-㆏ꥠ-꥿가-퟿]/;
 
@@ -139,6 +144,22 @@
     }
 
     return null;
+  }
+
+  // True for an Enter that would repeat the send we just made: it comes right
+  // after our click and the editor still holds the sent text (or is empty).
+  function isEchoOfOurSend(event, editor) {
+    if (!isPlainEnter(event) || Date.now() - lastClickedAt >= AFTER_SEND_MS) {
+      return false;
+    }
+
+    const text = getEditorText(editor);
+    return text === "" || text === lastClickedText;
+  }
+
+  function swallow(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 
   function clearPending(editor) {
@@ -260,7 +281,16 @@
         return;
       }
 
-      if (event.repeat || !isPlainEnter(event) || !SITE.enterSends()) {
+      if (!isPlainEnter(event) || !SITE.enterSends()) {
+        return;
+      }
+
+      if (isEchoOfOurSend(event, editor)) {
+        swallow(event);
+        return;
+      }
+
+      if (event.repeat) {
         return;
       }
 
@@ -292,8 +322,16 @@
     "keyup",
     function (event) {
       const editor = getEditor(event.target);
+      if (!editor || isOrphaned()) {
+        return;
+      }
+
+      if (SITE.enterSends() && isEchoOfOurSend(event, editor)) {
+        swallow(event);
+        return;
+      }
+
       if (
-        editor &&
         pendingEditor === editor &&
         isPlainEnter(event) &&
         !event.isComposing &&

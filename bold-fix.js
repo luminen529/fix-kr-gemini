@@ -12,7 +12,9 @@
   const BUSY = '[aria-busy="true"]';
   // 페이지 어딘가에서 생성 중임을 알리는 표시. AI Studio는 답변에 aria-busy가 없고,
   // 생성 중에는 실행 버튼이 type="button"인 중지 버튼으로 바뀐다.
-  const PAGE_BUSY = 'ms-run-button button[type="button"]';
+  // Gemini는 생성 중에 전송 버튼 컨테이너가 .submit에서 .stop으로 바뀐다. aria-busy가
+  // 빠지거나 늦게 붙어도 스트리밍 중인 DOM을 건드리지 않도록 함께 본다.
+  const PAGE_BUSY = 'ms-run-button button[type="button"], .send-button.stop';
   // PAGE_BUSY는 답변과 직접 연결된 표시가 아니므로, 사이트 구조가 바뀌어 계속 남더라도
   // 이 시간(ms)이 지나면 더 미루지 않는다
   const PAGE_BUSY_MAX_MS = 120000;
@@ -31,9 +33,9 @@
     '.summary-content',
     '.chat-turn-container.model',
   ].join(',');
-  // 아예 건드리지 않는 영역: 입력창, 사용자 질문, 코드 블록 등
+  // 아예 건드리지 않는 영역: 입력창, 사용자 질문, 코드 블록, 사이드바 등
   const SKIP = [
-    'pre', 'textarea', 'input', 'script', 'style', 'svg',
+    'pre', 'textarea', 'input', 'script', 'style', 'svg', 'nav', '[role="navigation"]',
     '[contenteditable=""]', '[contenteditable="true"]',
     'user-query', '.user-query-container', '.query-text', '.from-user-container',
     '.from-user-message-card-content',
